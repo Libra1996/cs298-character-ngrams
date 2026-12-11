@@ -1,7 +1,8 @@
-"""Numeric models on the 10:00 cut after (text, label) dedup.
+"""Numeric models on the FTP-family hold-out after (text, label) dedup.
 
 Same surviving rows the text models see: one row per string, so the
-53 FTP strings can be compared directly with the text counts.
+53 FTP strings can be compared directly with the text counts.  The source
+clock omits AM/PM, so this is not a chronological split.
 """
 import os
 import re
@@ -16,8 +17,9 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import roc_auc_score, roc_curve
 from sklearn.preprocessing import StandardScaler
 
+from ids2018_time import displayed_hour, parse_ids2018_timestamp
+
 ROOT = os.path.dirname(os.path.abspath(__file__))
-CUT = pd.Timestamp("2018-02-14 10:00:00")
 
 
 def preprocess_text(text, stemmer, stop):
@@ -35,7 +37,8 @@ def recall_at_fpr(y, proba, max_fpr=0.01):
 print("Loading...", flush=True)
 df = pd.read_csv(os.path.join(ROOT, "02-14-2018.csv"))
 df = df.drop_duplicates().dropna()
-df["ts"] = pd.to_datetime(df["Timestamp"], dayfirst=True)
+df["ts"] = parse_ids2018_timestamp(df["Timestamp"])
+df["source_hour"] = displayed_hour(df["Timestamp"])
 df = df[df["ts"] >= "2018-01-01"].copy()
 df["y"] = (df["Label"] != "Benign").astype(int)
 dst = np.where(df["Dst Port"].to_numpy() < 1024, "wellknown", "dynamic")
@@ -50,15 +53,15 @@ stemmer = PorterStemmer()
 stop = set(stopwords.words("english"))
 df["log_text"] = raw.map(lambda t: preprocess_text(t, stemmer, stop))
 
-train = df[df["ts"] < CUT].drop_duplicates(subset=["log_text", "y"])
-test = df[df["ts"] >= CUT].drop_duplicates(subset=["log_text", "y"])
+train = df[df["source_hour"] < 10].drop_duplicates(subset=["log_text", "y"])
+test = df[df["source_hour"] >= 10].drop_duplicates(subset=["log_text", "y"])
 print(
     "dedup train", len(train), "atk", int(train["y"].sum()),
     "test", len(test), "atk", int(test["y"].sum()),
     flush=True,
 )
 
-skip = {"Timestamp", "Label", "y", "log_text", "ts"}
+skip = {"Timestamp", "Label", "y", "log_text", "ts", "source_hour"}
 num_cols = [c for c in df.columns if c not in skip]
 Xtr = train[num_cols].apply(pd.to_numeric, errors="coerce").replace([np.inf, -np.inf], np.nan)
 Xte = test[num_cols].apply(pd.to_numeric, errors="coerce").replace([np.inf, -np.inf], np.nan)
@@ -90,7 +93,7 @@ for name, proba in probas.items():
     print(f"{name} caught {caught}/{n_pos} rec1% {rec1:.4f} auc {auc:.6f}", flush=True)
     rows.append(
         {
-            "split": "forward10_numeric_text_dedup",
+            "split": "ftp_family_holdout_numeric_text_dedup",
             "model": name,
             "n_pos": n_pos,
             "n_test": int(len(yte)),

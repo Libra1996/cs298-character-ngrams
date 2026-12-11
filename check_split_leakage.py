@@ -94,3 +94,19 @@ print("checked_test_rows_with_shared_key", checked)
 print("shared_key_and_exact_duration", exact_dur)
 print("shared_key_duration_within_1e5_us", close_1e5)
 print("shared_key_duration_within_1pct", close_1pct)
+
+stats = {
+    "strings_with_both_labels": int(both.shape[0]),
+    "rows_in_those_strings": int(df["log_text"].isin(both.index).sum()),
+    "rows_after_text_label_dedup": int(len(dedup)),
+    "exact_strings_in_train_and_test": int(len(overlap)),
+    "test_rows": int(len(test)),
+    "test_rows_key_seen_in_train": int(test_hit.sum()),
+    "test_rows_key_fraction": float(test_hit.mean()),
+    "shared_key_and_exact_duration": int(exact_dur),
+    "shared_key_duration_within_1e5_us": int(close_1e5),
+    "shared_key_duration_within_1pct": int(close_1pct),
+}
+out = os.path.join(ROOT, "results_split_leakage.csv")
+pd.DataFrame([stats]).to_csv(out, index=False)
+print("wrote", out)

@@ -134,6 +134,7 @@ base = subprocess.run(
     [sys.executable, __file__, "baseline"], capture_output=True, text=True, check=True
 )
 print(base.stdout.strip(), flush=True)
+baseline_rss_mb = float(base.stdout.strip().split(" ", 1)[1])
 
 jobs = [
     ("Lexical-Word", "Ensemble", ensemble(), Xtr_w, Xte_w[:128]),
@@ -162,8 +163,10 @@ for config, name, model, A, B in jobs:
         {
             "Feature Config": config,
             "Model": name,
+            "Baseline RSS MB": baseline_rss_mb,
             "RSS warmup MB": float(vals["rss_warm_mb"]),
             "RSS peak MB": float(vals["rss_peak_mb"]),
+            "Added RSS MB": float(vals["rss_peak_mb"]) - baseline_rss_mb,
             "USS MB": float(vals["uss_mb"]),
             "Traced MB": float(vals["traced_mb"]),
         }

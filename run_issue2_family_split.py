@@ -1,9 +1,8 @@
-"""February 14 clock cuts.
+"""February 14 family hold-outs.
 
-Forward 10:00 cut: text models after (text, label) dedup, plus numeric
-models on the same clock cut before that dedup.
-Family-hour cut: earlier hour of each attack period in training and the
-later hours in testing, so SSH-Bruteforce and FTP-BruteForce are on both sides.
+The source CSV omits AM/PM.  Its displayed 01--07 hours are restored to
+13--19 for reporting.  The displayed-clock 10:00 partition is retained only
+as an FTP-family hold-out; it is not chronological.
 """
 import os
 import re
@@ -20,8 +19,9 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import roc_auc_score, roc_curve
 from sklearn.preprocessing import StandardScaler
 
+from ids2018_time import displayed_hour, parse_ids2018_timestamp
+
 ROOT = os.path.dirname(os.path.abspath(__file__))
-CUT = pd.Timestamp("2018-02-14 10:00:00")
 TRAIN_HOURS = {1, 2, 10}
 TEST_HOURS = {3, 4, 5, 8, 9, 11, 12}
 
@@ -106,7 +106,10 @@ def text_matrices(train, test):
 
 
 def numeric_xy(frame):
-    num_cols = [c for c in frame.columns if c not in ("Timestamp", "Label", "y", "log_text", "ts", "hour")]
+    num_cols = [
+        c for c in frame.columns
+        if c not in ("Timestamp", "Label", "y", "log_text", "ts", "hour", "source_hour")
+    ]
     X = frame[num_cols].apply(pd.to_numeric, errors="coerce")
     X = X.replace([np.inf, -np.inf], np.nan)
     return X, frame["y"].to_numpy()
@@ -126,10 +129,11 @@ def fit_numeric(train, test):
 print("Loading...", flush=True)
 df = pd.read_csv(os.path.join(ROOT, "02-14-2018.csv"))
 df = df.drop_duplicates().dropna()
-df["ts"] = pd.to_datetime(df["Timestamp"], dayfirst=True)
+df["ts"] = parse_ids2018_timestamp(df["Timestamp"])
+df["source_hour"] = displayed_hour(df["Timestamp"])
 df = df[df["ts"] >= "2018-01-01"].copy()
 df["y"] = (df["Label"] != "Benign").astype(int)
-df["hour"] = df["ts"].dt.hour
+df["hour"] = df["source_hour"]
 dst = np.where(df["Dst Port"].to_numpy() < 1024, "wellknown", "dynamic")
 raw = (
     "dst_" + pd.Series(dst, index=df.index)
@@ -144,9 +148,9 @@ df["log_text"] = raw.map(lambda t: preprocess_text(t, stemmer, stop))
 
 rows = []
 
-# --- Forward 10:00, numeric on full flows (before text dedup) ---
-fwd_tr = df[df["ts"] < CUT]
-fwd_te = df[df["ts"] >= CUT]
+# --- FTP-family hold-out, numeric on full flows (before text dedup) ---
+fwd_tr = df[df["source_hour"] < 10]
+fwd_te = df[df["source_hour"] >= 10]
 print(
     "forward raw train", len(fwd_tr), "atk", int(fwd_tr["y"].sum()),
     "labels", fwd_tr.loc[fwd_tr["y"] == 1, "Label"].value_counts().to_dict(),
@@ -158,7 +162,7 @@ print(
     flush=True,
 )
 yte, probas = fit_numeric(fwd_tr, fwd_te)
-rows.extend(score_rows("forward10_numeric_raw", "Numeric-78", yte, probas))
+rows.extend(score_rows("ftp_family_holdout_numeric_raw", "Numeric-78", yte, probas))
 
 # --- Forward 10:00, text after within-fold (text, label) dedup ---
 fwd_tr_t = fwd_tr.drop_duplicates(subset=["log_text", "y"])
@@ -171,7 +175,7 @@ print(
 mats = text_matrices(fwd_tr_t, fwd_te_t)
 yte = fwd_te_t["y"].to_numpy()
 for config, (A, B) in mats.items():
-    rows.extend(score_rows("forward10_text", config, yte, fit_pair(A, fwd_tr_t["y"].to_numpy(), B)))
+    rows.extend(score_rows("ftp_family_holdout_text", config, yte, fit_pair(A, fwd_tr_t["y"].to_numpy(), B)))
 
 # --- Family-hour cut: both attack labels on both sides ---
 fam_tr = df[df["hour"].isin(TRAIN_HOURS)]

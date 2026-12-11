@@ -1,4 +1,4 @@
-"""Binned duration on the 10:00 cut and the hour split."""
+"""Binned duration on the FTP-family and within-family hour hold-outs."""
 import os
 import re
 
@@ -11,9 +11,10 @@ from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import f1_score, precision_score, recall_score
 
+from ids2018_time import displayed_hour, parse_ids2018_timestamp
+
 ROOT = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(ROOT, "results_binned_time_splits.csv")
-CUT = pd.Timestamp("2018-02-14 10:00:00")
 TRAIN_HOURS = {1, 2, 10}
 TEST_HOURS = {3, 4, 5, 8, 9, 11, 12}
 
@@ -40,17 +41,18 @@ def preprocess_text(text, stemmer, stop):
 
 
 def load_frame():
-    cache = os.path.join(ROOT, "cache_binned_flows.pkl")
+    cache = os.path.join(ROOT, "cache_binned_flows_v2.pkl")
     if os.path.exists(cache):
         print("Loading binned cache", flush=True)
         return pd.read_pickle(cache)
     print("Loading CSV...", flush=True)
     df = pd.read_csv(os.path.join(ROOT, "02-14-2018.csv"))
     df = df.drop_duplicates().dropna()
-    df["ts"] = pd.to_datetime(df["Timestamp"], dayfirst=True)
+    df["ts"] = parse_ids2018_timestamp(df["Timestamp"])
+    df["source_hour"] = displayed_hour(df["Timestamp"])
     df = df[df["ts"] >= "2018-01-01"].copy()
     df["y"] = (df["Label"] != "Benign").astype(int)
-    df["hour"] = df["ts"].dt.hour
+    df["hour"] = df["source_hour"]
     dst = np.where(df["Dst Port"].to_numpy() < 1024, "wellknown", "dynamic")
     raw = (
         "dst_" + pd.Series(dst, index=df.index)
@@ -159,16 +161,16 @@ def run_split(name, train_flows, test_flows):
 def main():
     df = load_frame()
     print("hour counts", df.groupby("hour").size().to_dict(), flush=True)
-    cut_tr = df[df["ts"] < CUT]
-    cut_te = df[df["ts"] >= CUT]
+    cut_tr = df[df["source_hour"] < 10]
+    cut_te = df[df["source_hour"] >= 10]
     ftp = cut_te[cut_te["label"] == "FTP-BruteForce"]
     print(
-        "10:00 FTP flows", len(ftp),
+        "FTP-family hold-out flows", len(ftp),
         "unique binned strings", ftp["text"].nunique(),
         flush=True,
     )
     rows = []
-    rows.extend(run_split("10:00", cut_tr, cut_te))
+    rows.extend(run_split("ftp_family_holdout", cut_tr, cut_te))
     hour_tr = df[df["hour"].isin(TRAIN_HOURS)]
     hour_te = df[df["hour"].isin(TEST_HOURS)]
     rows.extend(run_split("hour", hour_tr, hour_te))

@@ -1,0 +1,6 @@
+seed,attack_groups_total,attack_groups_train,attack_groups_test,largest_attack_group_key,largest_attack_group_attack_rows,largest_attack_group_all_rows,largest_attack_group_in_test,largest_test_attack_group_key,largest_test_attack_group_attack_rows,largest_test_attack_group_all_rows,largest_test_group_share_of_test_attacks,top3_test_attack_group_attack_rows,top3_test_attack_group_all_rows,n_test,n_pos_test,test_attack_share
+42,41,31,10,wellknown|6|22|22,35701,35797,False,wellknown|6|24|22,4751,4788,0.9140053866871873,4751;194;127,4788;341;1450,137943,5198,0.037682231066454984
+7,41,17,24,wellknown|6|22|22,35701,35797,True,wellknown|6|22|22,35701,35797,0.543014023666839,35701;6693;4822,35797;6763;4964,166098,65746,0.3958265602234825
+13,41,20,21,wellknown|6|22|22,35701,35797,False,wellknown|6|22|20,12197,12415,0.40119071113742516,12197;6693;4822,12415;6763;4964,133253,30402,0.2281524618582696
+21,41,29,12,wellknown|6|22|22,35701,35797,False,wellknown|6|22|20,12197,12415,0.6030655129789864,12197;6693;922,12415;6763;942,148649,20225,0.13605876931563615
+99,41,24,17,wellknown|6|22|22,35701,35797,False,wellknown|6|22|20,12197,12415,0.42125440353664434,12197;6693;4751,12415;6763;4788,169892,28954,0.17042591764179596

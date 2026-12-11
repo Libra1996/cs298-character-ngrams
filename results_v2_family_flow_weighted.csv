@@ -1,0 +1,13 @@
+feature,model,strings_detected_at_0.5,strings_detected_at_1pct_fpr,flows_detected_at_0.5,flows_detected_at_1pct_fpr,ftp_strings_total,ftp_flows_total
+Lexical-Word,Logistic Regression,0,0,0,0,53,39346
+Lexical-Word,Random Forest,0,0,0,0,53,39346
+Lexical-Word,Soft-Voting Ensemble,0,0,0,0,53,39346
+Structural-Char,Logistic Regression,0,27,0,19670,53,39346
+Structural-Char,Random Forest,2,51,6769,39332,53,39346
+Structural-Char,Soft-Voting Ensemble,0,52,0,39345,53,39346
+Semantic-Entity,Logistic Regression,0,0,0,0,53,39346
+Semantic-Entity,Random Forest,0,0,0,0,53,39346
+Semantic-Entity,Soft-Voting Ensemble,0,0,0,0,53,39346
+Hybrid-Robust,Logistic Regression,0,27,0,19670,53,39346
+Hybrid-Robust,Random Forest,3,32,9382,38260,53,39346
+Hybrid-Robust,Soft-Voting Ensemble,0,44,0,39320,53,39346

@@ -21,6 +21,8 @@ from sklearn.metrics import (
 from sklearn.model_selection import train_test_split
 from sklearn.preprocessing import StandardScaler
 
+from ids2018_time import displayed_hour, parse_ids2018_timestamp
+
 ROOT = os.path.dirname(os.path.abspath(__file__))
 IOC = {
     "IPV4", "URL", "DOMAIN", "MD5", "SHA1", "SHA2", "FILEPATH", "REGISTRYKEY",
@@ -137,7 +139,8 @@ def entity_matrix(texts):
 print("Loading IDS2018...", flush=True)
 df = pd.read_csv(os.path.join(ROOT, "02-14-2018.csv"))
 df = df.drop_duplicates().dropna()
-df["ts"] = pd.to_datetime(df["Timestamp"], dayfirst=True)
+df["ts"] = parse_ids2018_timestamp(df["Timestamp"])
+df["source_hour"] = displayed_hour(df["Timestamp"])
 df["y"] = (df["Label"] != "Benign").astype(int)
 dst = np.where(df["Dst Port"].to_numpy() < 1024, "wellknown", "dynamic")
 raw = (
@@ -217,10 +220,10 @@ score_configs(
     names=("Negative", "Positive"),
 )
 
-print("Time split", flush=True)
+print("FTP-family hold-out (not chronological)", flush=True)
 kept = df[df["ts"] >= "2018-01-01"].copy()
-train = kept[kept["ts"] < "2018-02-14 10:00:00"].drop_duplicates(subset=["log_text", "y"])
-test = kept[kept["ts"] >= "2018-02-14 10:00:00"].drop_duplicates(subset=["log_text", "y"])
+train = kept[kept["source_hour"] < 10].drop_duplicates(subset=["log_text", "y"])
+test = kept[kept["source_hour"] >= 10].drop_duplicates(subset=["log_text", "y"])
 Xtr, Xte = train["log_text"].tolist(), test["log_text"].tolist()
 ytr, yte = train["y"].to_numpy(), test["y"].to_numpy()
 word = TfidfVectorizer(analyzer="word", ngram_range=(1, 2), max_features=10000)
@@ -237,7 +240,7 @@ score_configs(
     },
     ytr,
     yte,
-    "IDS2018-time",
+    "IDS2018-FTP-family-holdout",
     rows,
 )
 

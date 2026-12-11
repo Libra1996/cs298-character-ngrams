@@ -1,4 +1,10 @@
-"""Train on flows before 10:00 and test on flows from 10:00 on."""
+"""FTP-family hold-out using the two source-clock blocks.
+
+The CSV omits AM/PM: its 01:00--07:59 values are afternoon times.  Therefore
+the source-clock 10:00 boundary is not chronological.  It is retained only to
+reproduce the published family hold-out: SSH attacks are on the training side
+and FTP attacks are on the test side.
+"""
 import os
 import re
 
@@ -12,8 +18,9 @@ from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import accuracy_score, f1_score, roc_auc_score
 
+from ids2018_time import displayed_hour, parse_ids2018_timestamp
+
 ROOT = os.path.dirname(os.path.abspath(__file__))
-CUT = pd.Timestamp("2018-02-14 10:00:00")
 
 
 def make_models():
@@ -40,7 +47,8 @@ def make_models():
 print("Loading...", flush=True)
 df = pd.read_csv(os.path.join(ROOT, "02-14-2018.csv"))
 df = df.drop_duplicates().dropna()
-df["ts"] = pd.to_datetime(df["Timestamp"], dayfirst=True)
+df["ts"] = parse_ids2018_timestamp(df["Timestamp"])
+df["source_hour"] = displayed_hour(df["Timestamp"])
 n_bad = int((df["ts"] < "2018-01-01").sum())
 df = df[df["ts"] >= "2018-01-01"].copy()
 df["y"] = (df["Label"] != "Benign").astype(int)
@@ -62,16 +70,17 @@ def preprocess_text(text):
 
 
 df["log_text"] = raw.map(preprocess_text)
-train = df[df["ts"] < CUT]
-test = df[df["ts"] >= CUT]
+train = df[df["source_hour"] < 10]
+test = df[df["source_hour"] >= 10]
 print(f"bad_timestamps_dropped {n_bad}", flush=True)
 print(
     f"rows before text dedup train {len(train)} attack {int(train['y'].sum())} "
     f"test {len(test)} attack {int(test['y'].sum())}",
     flush=True,
 )
-print(f"train time {train['ts'].min()} .. {train['ts'].max()}", flush=True)
-print(f"test time {test['ts'].min()} .. {test['ts'].max()}", flush=True)
+print("split family_holdout_ftp (not chronological)", flush=True)
+print(f"train corrected time {train['ts'].min()} .. {train['ts'].max()}", flush=True)
+print(f"test corrected time {test['ts'].min()} .. {test['ts'].max()}", flush=True)
 
 train = train.drop_duplicates(subset=["log_text", "y"])
 test = test.drop_duplicates(subset=["log_text", "y"])
@@ -87,6 +96,15 @@ Xtr = train["log_text"].tolist()
 Xte = test["log_text"].tolist()
 ytr = train["y"].to_numpy()
 yte = test["y"].to_numpy()
+split_meta = {
+    "Split": "FTP-family hold-out",
+    "Chronological": False,
+    "Train rows": len(train),
+    "Train attacks": int(ytr.sum()),
+    "Test rows": len(test),
+    "Test attacks": int(yte.sum()),
+    "Shared strings": overlap,
+}
 word = TfidfVectorizer(analyzer="word", ngram_range=(1, 2), max_features=10000)
 char = TfidfVectorizer(analyzer="char", ngram_range=(3, 5), max_features=10000)
 Xtr_w, Xte_w = word.fit_transform(Xtr), word.transform(Xte)
@@ -105,6 +123,7 @@ for config, (A, B) in configs.items():
         pred = model.predict(B)
         proba = model.predict_proba(B)[:, 1]
         row = {
+            **split_meta,
             "Feature Config": config,
             "Model": name,
             "Accuracy": accuracy_score(yte, pred),
@@ -119,5 +138,5 @@ for config, (A, B) in configs.items():
         )
 
 out = pd.DataFrame(rows)
-out.to_csv(os.path.join(ROOT, "results_time_split.csv"), index=False)
-print("wrote results_time_split.csv", flush=True)
+out.to_csv(os.path.join(ROOT, "results_family_holdout.csv"), index=False)
+print("wrote results_family_holdout.csv", flush=True)

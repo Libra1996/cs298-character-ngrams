@@ -11,6 +11,8 @@ from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import roc_auc_score, roc_curve
 
+from ids2018_time import displayed_hour, parse_ids2018_timestamp
+
 ROOT = os.path.dirname(os.path.abspath(__file__))
 TRAIN_HOURS = {1, 2, 10}
 TEST_HOURS = {3, 4, 5, 8, 9, 11, 12}
@@ -33,10 +35,11 @@ def recall_at_fpr(y, proba, max_fpr=0.01):
 print("Loading...", flush=True)
 df = pd.read_csv(os.path.join(ROOT, "02-14-2018.csv"))
 df = df.drop_duplicates().dropna()
-df["ts"] = pd.to_datetime(df["Timestamp"], dayfirst=True)
+df["ts"] = parse_ids2018_timestamp(df["Timestamp"])
+df["source_hour"] = displayed_hour(df["Timestamp"])
 df = df[df["ts"] >= "2018-01-01"].copy()
 df["y"] = (df["Label"] != "Benign").astype(int)
-df["hour"] = df["ts"].dt.hour
+df["hour"] = df["source_hour"]
 dst = np.where(df["Dst Port"].to_numpy() < 1024, "wellknown", "dynamic")
 raw = (
     "dst_" + pd.Series(dst, index=df.index)

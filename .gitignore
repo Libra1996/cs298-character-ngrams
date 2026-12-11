@@ -1,6 +1,8 @@
 02-14-2018.csv
 CS297.ipynb
 results_*_log.txt
+cache_*.pkl
 __pycache__/
 *.pyc
 .ipynb_checkpoints/
+*.log
